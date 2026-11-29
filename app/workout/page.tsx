@@ -28,6 +28,10 @@ export default function WorkoutPage() {
   const [popKey, setPopKey] = useState("");
   const { items: index } = useExerciseIndex();
   const framesOf = (id: string) => index?.find((x) => x.id === id)?.frames ?? [];
+  const altOf = (id: string) => {
+    const altId = index?.find((x) => x.id === id)?.alt;
+    return altId ? index?.find((x) => x.id === altId) : undefined;
+  };
 
   useEffect(() => {
     if (!restUntil) return;
@@ -149,6 +153,21 @@ export default function WorkoutPage() {
               <div className="min-w-0 flex-1">
                 <Link href={`/latihan/${e.exerciseId}`} className="font-semibold hover:text-accent">{e.name}</Link>
                 <p className="text-xs text-muted">{e.primaryMuscles.map(muscleLabel).join(", ")} · target {e.targetReps} reps</p>
+                {(() => {
+                  const alt = altOf(e.exerciseId);
+                  if (!alt) return null;
+                  return (
+                    <button
+                      className="mt-1.5 rounded-full border border-warn/40 bg-warn/10 px-2.5 py-1 text-left text-[11px] text-warn transition active:scale-95"
+                      onClick={() => {
+                        const tip = suggestNext(alt.id, e.targetReps, alt.primaryMuscles, sessions);
+                        update(i, () => buildLoggedExercise(alt, e.sets.length, e.targetReps, tip.weight));
+                      }}
+                    >
+                      🔁 Gak ada alatnya? Ganti ke dumbel: {alt.name}
+                    </button>
+                  );
+                })()}
               </div>
               <button
                 className="text-xs text-danger"

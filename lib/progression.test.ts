@@ -66,3 +66,33 @@ test("estimasi 1RM Epley", () => {
 test("coach offline menanggapi keluhan nyeri dengan aman", () => {
   assert.match(ruleBasedReply("lutut saya nyeri", {}, []), /dokter|fisioterapis/);
 });
+
+import { dumbbellAlternatives } from "./alternatives.ts";
+import { stepVisual } from "./steps.ts";
+import { readFileSync } from "node:fs";
+import type { Exercise } from "./types.ts";
+
+const ALL: Exercise[] = JSON.parse(readFileSync(new URL("../data/exercises.json", import.meta.url), "utf8"));
+const byId = (id: string) => ALL.find((e) => e.id === id)!;
+
+test("pengganti dumbel yang masuk akal", () => {
+  assert.equal(dumbbellAlternatives(byId("Barbell_Bench_Press_-_Medium_Grip"), ALL)[0].id, "Dumbbell_Bench_Press");
+  assert.equal(dumbbellAlternatives(byId("Barbell_Squat"), ALL)[0].id, "Dumbbell_Squat");
+  assert.equal(dumbbellAlternatives(byId("Romanian_Deadlift"), ALL)[0].id, "Stiff-Legged_Dumbbell_Deadlift");
+  assert.ok(dumbbellAlternatives(byId("Wide-Grip_Lat_Pulldown"), ALL).length > 0);
+});
+
+test("latihan dumbel dan berat badan tidak dicarikan pengganti", () => {
+  assert.equal(dumbbellAlternatives(byId("Dumbbell_Bench_Press"), ALL).length, 0);
+  assert.equal(dumbbellAlternatives(byId("Pushups"), ALL).length, 0);
+});
+
+test("pengganti tidak menyarankan gerakan eksplosif untuk latihan biasa", () => {
+  assert.ok(dumbbellAlternatives(byId("Lying_Leg_Curls"), ALL).every((e) => !/clean|snatch|swing/i.test(e.name)));
+});
+
+test("ilustrasi per langkah", () => {
+  assert.equal(stepVisual(0, "Stand holding a light kettlebell."), "start");
+  assert.equal(stepVisual(1, "Squat down between your legs."), "end");
+  assert.equal(stepVisual(2, "Return to the starting position, and repeat for 10-20 repetitions."), "motion");
+});

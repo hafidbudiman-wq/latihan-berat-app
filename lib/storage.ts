@@ -56,3 +56,6 @@ export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : String(Date.now()) + Math.random().toString(16).slice(2);
+
+/** Preferensi: user hanya punya dumbel -> otomatis pakai versi dumbel. */
+export const useDumbbellOnly = () => useStored<boolean>("wta.dumbbellOnly.v1", false);

@@ -6,9 +6,25 @@ import { newId, useActiveSession, useSessions } from "@/lib/storage";
 import { suggestNext } from "@/lib/progression";
 import { buildLoggedExercise } from "@/lib/session";
 
-export type DayItem = ProgramExercise & { exercise: ExerciseSummary };
+/** Satu latihan di program, plus kandidat pengganti dumbel (terbaik dulu). */
+export type DayItem = ProgramExercise & { exercise: ExerciseSummary; dumbbell: ExerciseSummary[] };
 
-export default function StartDayButton({ title, items }: { title: string; items: DayItem[] }) {
+/**
+ * Latihan yang benar-benar dipakai untuk satu hari, sesuai mode dumbel.
+ * Pengganti yang sudah dipakai di hari yang sama dilewati supaya sebisa mungkin tidak dobel.
+ */
+export function pickAll(items: DayItem[], dumbbellOnly: boolean): ExerciseSummary[] {
+  const used = new Set(items.map((x) => x.exerciseId));
+  return items.map((x) => {
+    if (!dumbbellOnly || !x.dumbbell.length) return x.exercise;
+    // Kalau semua kandidat sudah dipakai, tetap pakai dumbel (lebih baik dobel daripada alat yang tidak ada).
+    const alt = x.dumbbell.find((a) => !used.has(a.id)) ?? x.dumbbell[0];
+    used.add(alt.id);
+    return alt;
+  });
+}
+
+export default function StartDayButton({ title, items, dumbbellOnly }: { title: string; items: DayItem[]; dumbbellOnly: boolean }) {
   const router = useRouter();
   const [active, setActive] = useActiveSession();
   const [sessions] = useSessions();
@@ -18,9 +34,10 @@ export default function StartDayButton({ title, items }: { title: string; items:
       id: newId(),
       date: new Date().toISOString(),
       title,
-      exercises: items.map((x) => {
-        const s = suggestNext(x.exerciseId, x.reps, x.exercise.primaryMuscles, sessions);
-        return buildLoggedExercise(x.exercise, x.sets, x.reps, s.weight);
+      exercises: pickAll(items, dumbbellOnly).map((ex, i) => {
+        const x = items[i];
+        const s = suggestNext(ex.id, x.reps, ex.primaryMuscles, sessions);
+        return buildLoggedExercise(ex, x.sets, x.reps, s.weight);
       }),
     });
     router.push("/workout");

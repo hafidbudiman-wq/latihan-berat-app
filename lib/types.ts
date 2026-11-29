@@ -25,6 +25,8 @@ export interface ExerciseSummary {
   image: string | null;
   /** Semua frame gerakan (posisi awal & akhir) untuk demo animasi. */
   frames: string[];
+  /** Id pengganti versi dumbel terbaik, bila alatnya bukan dumbel/berat badan. */
+  alt: string | null;
 }
 
 export interface SetEntry {

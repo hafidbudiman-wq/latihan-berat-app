@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { PROGRAMS } from "@/lib/programs";
-import { getExercise, toSummary } from "@/lib/exercises";
-import { muscleLabel } from "@/lib/muscles";
-import StartDayButton, { type DayItem } from "@/components/StartDayButton";
+import { getAlternatives, getExercise, toSummary } from "@/lib/exercises";
+import type { DayItem } from "@/components/StartDayButton";
+import ProgramDay from "@/components/ProgramDay";
+import DumbbellToggle from "@/components/DumbbellToggle";
 
 export const metadata = { title: "Program | Weight Training Agent" };
 
@@ -15,6 +15,7 @@ export default function ProgramPage() {
           Pilih program, lalu tekan Mulai. Beban awal diisi otomatis dari riwayat kamu (progressive overload).
         </p>
       </div>
+      <DumbbellToggle />
       {PROGRAMS.map((p, pi) => (
         <section key={p.id} className="card animate-in space-y-3" style={{ "--d": `${pi * 120}ms` } as React.CSSProperties}>
           <div>
@@ -25,34 +26,10 @@ export default function ProgramPage() {
             {p.days.map((d) => {
               const items: DayItem[] = d.exercises.flatMap((x) => {
                 const e = getExercise(x.exerciseId);
-                return e ? [{ ...x, exercise: toSummary(e) }] : [];
+                if (!e) return [];
+                return [{ ...x, exercise: toSummary(e), dumbbell: getAlternatives(e.id).map(toSummary) }];
               });
-              return (
-                <div key={d.key} className="card-hover rounded-xl border border-line bg-white/[0.02] p-3">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <div>
-                      <p className="font-semibold">{d.title}</p>
-                      <p className="text-xs text-muted">{d.focus}</p>
-                    </div>
-                    <StartDayButton title={`${p.name}: ${d.title}`} items={items} />
-                  </div>
-                  <ul className="divide-y divide-line text-sm">
-                    {items.map((x) => (
-                      <li key={x.exerciseId} className="flex items-center justify-between gap-2 py-1.5">
-                        <Link href={`/latihan/${x.exerciseId}`} className="hover:text-accent">
-                          {x.exercise.name}
-                          <span className="block text-xs text-muted">
-                            {x.exercise.primaryMuscles.map(muscleLabel).join(", ")}
-                          </span>
-                        </Link>
-                        <span className="shrink-0 text-muted">
-                          {x.sets} × {x.reps}{x.exerciseId === "Plank" ? " dtk" : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
+              return <ProgramDay key={d.key} title={d.title} focus={d.focus} sessionTitle={`${p.name}: ${d.title}`} items={items} />;
             })}
           </div>
         </section>

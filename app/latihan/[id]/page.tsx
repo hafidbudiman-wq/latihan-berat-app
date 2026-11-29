@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { allIds, getExercise, toSummary } from "@/lib/exercises";
+import { allIds, getAlternatives, getExercise, toSummary } from "@/lib/exercises";
+import HowTo, { type HowToVariant } from "@/components/HowTo";
+import type { Exercise } from "@/lib/types";
 import { muscleLabel } from "@/lib/muscles";
 import { CATEGORY_LABELS, EQUIPMENT_LABELS, LEVEL_LABELS, imageUrl, label, videoSearchUrl } from "@/lib/labels";
 import MotionDemo from "@/components/MotionDemo";
@@ -8,6 +10,14 @@ import BodyMap from "@/components/BodyMap";
 import AddToSessionButton from "@/components/AddToSessionButton";
 
 type P = Promise<{ id: string }>;
+
+const variant = (x: Exercise): HowToVariant => ({
+  id: x.id,
+  name: x.name,
+  equipmentLabel: label(EQUIPMENT_LABELS, x.equipment),
+  instructions: x.instructions,
+  frames: x.images.map(imageUrl),
+});
 
 export const dynamicParams = false;
 
@@ -70,16 +80,7 @@ export default async function ExerciseDetail({ params }: { params: P }) {
       </div>
 
       <div className="card animate-in" style={{ "--d": "240ms" } as React.CSSProperties}>
-        <h2 className="mb-2 font-semibold">Cara melakukan</h2>
-        <ol className="space-y-3 text-sm leading-relaxed">
-          {e.instructions.map((s, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-bold text-accent">{i + 1}</span>
-              <span>{s}</span>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-3 text-xs text-muted">Instruksi masih dalam bahasa Inggris dari dataset asli.</p>
+        <HowTo original={variant(e)} alternatives={getAlternatives(e.id).map(variant)} />
       </div>
     </div>
   );
