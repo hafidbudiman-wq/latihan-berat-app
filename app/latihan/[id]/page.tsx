@@ -6,6 +6,7 @@ import type { Exercise } from "@/lib/types";
 import { muscleLabel } from "@/lib/muscles";
 import { CATEGORY_LABELS, EQUIPMENT_LABELS, LEVEL_LABELS, imageUrl, label, videoSearchUrl } from "@/lib/labels";
 import MotionDemo from "@/components/MotionDemo";
+import RowDemo3D from "@/components/RowDemo3D";
 import BodyMap from "@/components/BodyMap";
 import AddToSessionButton from "@/components/AddToSessionButton";
 
@@ -18,6 +19,9 @@ const variant = (x: Exercise): HowToVariant => ({
   instructions: x.instructions,
   frames: x.images.map(imageUrl),
 });
+
+/** Latihan yang sudah punya demo 3D interaktif. */
+const DEMO_3D = new Set(["One-Arm_Dumbbell_Row"]);
 
 export const dynamicParams = false;
 
@@ -78,6 +82,13 @@ export default async function ExerciseDetail({ params }: { params: P }) {
           )}
         </div>
       </div>
+
+      {DEMO_3D.has(e.id) && (
+        <div className="card animate-in space-y-2" style={{ "--d": "200ms" } as React.CSSProperties}>
+          <h2 className="font-semibold">Demo 3D + sudut sendi</h2>
+          <RowDemo3D />
+        </div>
+      )}
 
       <div className="card animate-in" style={{ "--d": "240ms" } as React.CSSProperties}>
         <HowTo original={variant(e)} alternatives={getAlternatives(e.id).map(variant)} />

@@ -26,7 +26,7 @@ export default function Nav() {
             </span>
           </Link>
           <nav className="hidden gap-1 sm:flex">
-            {[...LINKS, { href: "/cek-form", label: "Cek Form", icon: "" }, { href: "/riwayat", label: "Riwayat", icon: "" }].map((l) => (
+            {[...LINKS, { href: "/demo-3d", label: "Demo 3D", icon: "" }, { href: "/cek-form", label: "Cek Form", icon: "" }, { href: "/riwayat", label: "Riwayat", icon: "" }].map((l) => (
               <Link
                 key={l.href}
                 href={l.href}

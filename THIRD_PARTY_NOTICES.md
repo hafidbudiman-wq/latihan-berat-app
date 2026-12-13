@@ -19,6 +19,19 @@ Aplikasi ini memakai atau merujuk proyek open source berikut. Semua berlisensi p
 - Lisensi: MIT
 - Dipakai sebagai dependensi npm untuk AI coach.
 
+### three.js (demo 3D)
+- Sumber: https://github.com/mrdoob/three.js
+- Lisensi: MIT
+- Dipakai sebagai dependensi npm untuk `components/RowDemo3D.tsx` (karakter dibuat dari bentuk dasar di kode, tanpa file model pihak ketiga).
+
+### MediaPipe Tasks Vision (cek form dari video)
+- Sumber: https://github.com/google-ai-edge/mediapipe
+- Lisensi: Apache-2.0
+- Dipakai sebagai dependensi npm `@mediapipe/tasks-vision`. File wasm disalin ke `public/mediapipe` saat build; model Pose Landmarker dimuat dari storage.googleapis.com/mediapipe-models.
+
+### Kalkulator data tubuh
+- Diadaptasi dari prototipe di branch `codex/create-knowledge-graph` repo ini (milik sendiri).
+
 ### Next.js, React, Tailwind CSS
 - Lisensi: MIT. Dipakai sebagai framework.
 
@@ -27,7 +40,6 @@ Aplikasi ini memakai atau merujuk proyek open source berikut. Semua berlisensi p
 - **workout-cool** (MIT): https://github.com/Snouzy/workout-cool, alur program & sesi latihan.
 - **Fitness-OS** (Apache-2.0): https://github.com/liuchuan01/Fitness-OS, ide AI coach & tampilan tubuh 3D.
 - **coach** oleh watt-mind (Apache-2.0): https://github.com/watt-mind/coach, ide coach berbasis data latihan.
-- **MediaPipe** (Apache-2.0): https://github.com/google-ai-edge/mediapipe, rencana fitur cek form.
 
 Proyek berlisensi AGPL (wger, Liftosaur, LiftLog, ExerciseDB API) sengaja tidak dipakai.
 
