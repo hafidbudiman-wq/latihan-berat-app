@@ -4,7 +4,9 @@
   "private": true,
   "description": "Weight Training Agent: perpustakaan latihan, log workout, peta otot, dan AI coach",
   "scripts": {
+    "predev": "node scripts/copy-mediapipe.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-mediapipe.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -13,6 +15,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
+    "@mediapipe/tasks-vision": "^1.4.0",
     "next": "^16.4.6",
     "react": "^19.2.1",
     "react-body-highlighter": "^2.0.5",
