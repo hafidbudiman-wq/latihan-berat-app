@@ -72,6 +72,8 @@ export default function Home() {
             <Link href="/program" className="btn-primary">▶ Mulai latihan</Link>
           )}
           <Link href="/coach" className="btn-ghost">🤖 Tanya Coach</Link>
+          <Link href="/demo-3d" className="btn-ghost">🧍 Demo 3D Row</Link>
+          <Link href="/cek-form" className="btn-ghost">🎥 Cek form dari video</Link>
         </div>
       </section>
 

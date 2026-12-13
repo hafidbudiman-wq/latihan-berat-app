@@ -13,6 +13,10 @@ export interface CoachProfile {
   daysPerWeek?: number;
   equipment?: string; // "gym lengkap" | "dumbel di rumah" | ...
   injuries?: string;
+  weightKg?: number;
+  heightCm?: number;
+  age?: number;
+  sex?: "pria" | "wanita";
 }
 
 /** Target set mingguan per otot untuk hipertrofi (rentang umum 10-20). */
@@ -57,7 +61,7 @@ export function systemPrompt(profile: CoachProfile, summary: string): string {
     "- Jika user menyebut nyeri tajam, pusing, sesak, atau cedera: sarankan berhenti latihan yang memicu dan konsultasi dokter/fisioterapis. Jangan mendiagnosis.",
     "- Jangan memberi saran obat, steroid, atau diet ekstrem.",
     "",
-    `Profil user: tujuan=${profile.goal || "belum diisi"}, pengalaman=${profile.experience || "belum diisi"}, hari/minggu=${profile.daysPerWeek ?? "belum diisi"}, alat=${profile.equipment || "belum diisi"}, cedera/keterbatasan=${profile.injuries || "tidak ada"}.`,
+    `Profil user: tujuan=${profile.goal || "belum diisi"}, pengalaman=${profile.experience || "belum diisi"}, hari/minggu=${profile.daysPerWeek ?? "belum diisi"}, alat=${profile.equipment || "belum diisi"}, cedera/keterbatasan=${profile.injuries || "tidak ada"}, berat=${profile.weightKg ? profile.weightKg + " kg" : "belum diisi"}, tinggi=${profile.heightCm ? profile.heightCm + " cm" : "belum diisi"}, umur=${profile.age ?? "belum diisi"}, jenis kelamin=${profile.sex ?? "belum diisi"}.`,
     "",
     "Data latihan user:",
     summary,
