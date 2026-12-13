@@ -1,12 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { BENCH, CYCLE, PEAK_T, phaseAt, rowMetrics, rowPath, rowPose, type Phase, type RowMetrics } from "@/lib/demo3d/row";
+import { BENCH, CYCLE, DEFAULT_DIMS, PEAK_T, phaseAt, rowMetrics, rowPath, rowPose, type Phase, type RowMetrics } from "@/lib/demo3d/row";
+import { makeRigDriver, type RigDriver } from "@/lib/demo3d/rigDriver";
 import { BONES, type JointName, type Joints, type V3 } from "@/lib/demo3d/pose";
 
 type Mode = "rangka" | "sudut" | "arah";
 type Status = "mulai" | "puncak" | "orbit" | "pause";
 
 const FPS = 30;
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
+/** Karakter CC0 (lihat public/models/README.md). Kalau gagal dimuat, dipakai manekin kapsul. */
+const MODEL_URL = `${BASE}/models/male_base_mesh.glb`;
 const YELLOW = "#ffd166";
 const CYAN = "#7fe7ff";
 const LIME = "#c6f36b";
@@ -50,6 +54,7 @@ export default function RowDemo3D() {
       const THREE = await import("three");
       const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
       const { CSS2DRenderer, CSS2DObject } = await import("three/examples/jsm/renderers/CSS2DRenderer.js");
+      const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
       if (disposed) return;
 
       let renderer: InstanceType<typeof THREE.WebGLRenderer>;
@@ -64,7 +69,7 @@ export default function RowDemo3D() {
       renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
       renderer.setSize(W(), H());
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       el.appendChild(renderer.domElement);
       const labels = new CSS2DRenderer();
       labels.setSize(W(), H());
@@ -130,12 +135,40 @@ export default function RowDemo3D() {
       });
 
       // otot yang menyala (lat, rear delt, biceps)
-      const muscleMat = () => new THREE.MeshStandardMaterial({ color: 0x8a6a5a, emissive: 0xff6a2a, emissiveIntensity: 0, roughness: 0.5, transparent: true, opacity: 0.95 });
+      const muscleMat = () => new THREE.MeshStandardMaterial({ color: 0x8a6a5a, emissive: 0xff6a2a, emissiveIntensity: 0, roughness: 0.5, transparent: true, opacity: 0.8 });
       const lat = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), muscleMat());
       const delt = new THREE.Mesh(new THREE.SphereGeometry(0.064, 16, 12), muscleMat());
       const rhomb = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), muscleMat());
       const bicep = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.14, 6, 12), muscleMat());
       for (const mm of [lat, delt, rhomb, bicep]) scene.add(mm);
+
+      // karakter GLB (rig asli); manekin kapsul jadi cadangan
+      let rig: RigDriver | null = null;
+      let glbMat: InstanceType<typeof THREE.MeshStandardMaterial> | null = null;
+      try {
+        const gltf = await new GLTFLoader().loadAsync(MODEL_URL);
+        if (disposed) return;
+        rig = makeRigDriver(THREE, gltf.scene);
+        if (rig) {
+          const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.55, metalness: 0.05 });
+          glbMat = bodyMat;
+          gltf.scene.traverse((o) => {
+            const mesh = o as InstanceType<typeof THREE.Mesh>;
+            if (mesh.isMesh) {
+              mesh.material = bodyMat;
+              mesh.castShadow = true;
+              mesh.frustumCulled = false;
+            }
+          });
+          scene.add(gltf.scene);
+          for (const o of [...limbs.map((l) => l.mesh), torso, hips, head, ...hands, lat, rhomb, delt, bicep]) o.visible = false;
+        }
+        else console.warn("[demo3d] rig GLB tidak dikenali, pakai manekin");
+      } catch (err) {
+        console.warn("[demo3d] gagal memuat GLB, pakai manekin", err);
+        rig = null;
+      }
+      const dims = rig?.dims ?? DEFAULT_DIMS;
 
       // bangku
       const benchMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.7 });
@@ -208,7 +241,7 @@ export default function RowDemo3D() {
       const shoulderArc = makeArc(CYAN);
       const tmpA = new THREE.Vector3();
       const tmpB = new THREE.Vector3();
-      const setArc = (arc: ReturnType<typeof makeArc>, center: V3, to1: V3, to2: V3, r: number, text: string) => {
+      const setArc = (arc: ReturnType<typeof makeArc>, center: V3, to1: V3, to2: V3, r: number, text: string, labelK = 2.4) => {
         const c = v(center);
         const a = v(to1).sub(c).normalize();
         const b = v(to2).sub(c).normalize();
@@ -226,13 +259,13 @@ export default function RowDemo3D() {
         rp.setXYZ(0, c.x, c.y, c.z); rp.setXYZ(1, e1.x, e1.y, e1.z);
         rp.setXYZ(2, c.x, c.y, c.z); rp.setXYZ(3, e2.x, e2.y, e2.z);
         rp.needsUpdate = true;
-        const mid = tmpB.copy(a).applyAxisAngle(axis, ang / 2).multiplyScalar(r * 2.4).add(c);
+        const mid = tmpB.copy(a).applyAxisAngle(axis, ang / 2).multiplyScalar(r * labelK).add(c);
         arc.label.position.copy(mid);
         arc.div.textContent = text;
       };
 
       // ---------- overlay: arah gerak ----------
-      const path = rowPath();
+      const path = rowPath(dims);
       const pathLine = (pts: V3[], color: string) => {
         const g = new THREE.BufferGeometry().setFromPoints(pts.map(v));
         const l = new THREE.Line(g, new THREE.LineDashedMaterial({ color, dashSize: 0.03, gapSize: 0.02, depthTest: false, transparent: true }));
@@ -280,7 +313,8 @@ export default function RowDemo3D() {
         head.position.copy(v(j.head));
         hands[0].position.copy(v(j.lWrist));
         hands[1].position.copy(v(j.rWrist));
-        dumbbell.position.copy(v(j.rWrist)).add(new THREE.Vector3(0, -0.03, 0));
+        // dumbel di telapak: sedikit melewati pergelangan searah lengan bawah
+        dumbbell.position.copy(v(j.rWrist)).add(v(j.rWrist).sub(v(j.rElbow)).normalize().multiplyScalar(0.07));
 
         // otot: lat dan rhomboid di sisi kanan punggung, delt di bahu, biceps di lengan atas
         const back = v(j.chest).sub(v(j.pelvis)).normalize();
@@ -308,6 +342,7 @@ export default function RowDemo3D() {
         glow(rhomb, 0.9);
         glow(delt, 0.8);
         glow(bicep, 0.6);
+        rig?.setMuscles({ lat: work * 1.1, rhomb: work * 0.9, delt: work * 0.8, bicep: work * 0.6 });
 
         // rangka
         const sp = skelGeo.getAttribute("position") as InstanceType<typeof THREE.BufferAttribute>;
@@ -320,7 +355,7 @@ export default function RowDemo3D() {
 
         const mt = rowMetrics(j);
         setArc(elbowArc, j.rElbow, j.rShoulder, j.rWrist, 0.06, `${Math.round(mt.elbow)}°`);
-        setArc(shoulderArc, j.rShoulder, j.rElbow, j.pelvis, 0.08, `${Math.round(mt.upperArmTorso)}°`);
+        setArc(shoulderArc, j.rShoulder, j.rElbow, j.pelvis, 0.08, `${Math.round(mt.upperArmTorso)}°`, 3.6);
         const goingUp = ph.key === "tarik" || ph.key === "tahan";
         pointCone(elbowPath, goingUp);
         pointCone(wristPath, goingUp);
@@ -332,8 +367,10 @@ export default function RowDemo3D() {
         skeleton.visible = md.rangka;
         dots.forEach((d) => (d.visible = md.rangka));
         const bodyOpacity = md.rangka ? 0.35 : 1;
-        skin.transparent = md.rangka;
-        skin.opacity = bodyOpacity;
+        for (const mat of glbMat ? [skin, glbMat] : [skin]) {
+          mat.transparent = md.rangka;
+          mat.opacity = bodyOpacity;
+        }
         for (const a of [elbowArc, shoulderArc]) {
           a.line.visible = a.rays.visible = a.label.visible = md.sudut;
           a.div.style.display = md.sudut ? "" : "none";
@@ -365,7 +402,8 @@ export default function RowDemo3D() {
         controls.update();
         setVisible();
         const ph = phaseAt(c.t);
-        const mt = apply(rowPose(c.t), ph);
+        const target = rowPose(c.t, dims);
+        const mt = apply(rig ? rig.apply(target) : target, ph);
         renderer.render(scene, camera);
         labels.render(scene, camera);
         if (now - lastUi > 66) {

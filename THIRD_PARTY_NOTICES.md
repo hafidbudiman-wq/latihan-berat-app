@@ -22,7 +22,12 @@ Aplikasi ini memakai atau merujuk proyek open source berikut. Semua berlisensi p
 ### three.js (demo 3D)
 - Sumber: https://github.com/mrdoob/three.js
 - Lisensi: MIT
-- Dipakai sebagai dependensi npm untuk `components/RowDemo3D.tsx` (karakter dibuat dari bentuk dasar di kode, tanpa file model pihak ketiga).
+- Dipakai sebagai dependensi npm untuk `components/RowDemo3D.tsx`.
+
+### Male Base Mesh (karakter 3D)
+- Sumber: https://github.com/BoQsc/Godot-Male-Base-Mesh, dibuat oleh orange-juice-games
+- Lisensi: CC0 1.0 (public domain)
+- Dipakai sebagai `public/models/male_base_mesh.glb`. Gerakan row dan warna otot dibuat di kode.
 
 ### MediaPipe Tasks Vision (cek form dari video)
 - Sumber: https://github.com/google-ai-edge/mediapipe

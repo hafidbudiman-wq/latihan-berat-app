@@ -4,14 +4,17 @@ import {
   type Joints, type V3,
 } from "./pose.ts";
 
-// Ukuran tubuh (meter)
-const UPPER_ARM = 0.3;
-const FOREARM = 0.28;
-const THIGH = 0.45;
-const SHIN = 0.44;
-const TORSO = 0.52;
-const HALF_SHOULDER = 0.19;
-const HALF_HIP = 0.1;
+/** Ukuran tubuh (meter). Bisa diganti dengan ukuran tulang model GLB supaya pose pas. */
+export type BodyDims = {
+  upperArm: number;
+  forearm: number;
+  thigh: number;
+  shin: number;
+  torso: number; // pinggul ke garis bahu
+  halfShoulder: number;
+  halfHip: number;
+};
+export const DEFAULT_DIMS: BodyDims = { upperArm: 0.3, forearm: 0.28, thigh: 0.45, shin: 0.44, torso: 0.52, halfShoulder: 0.19, halfHip: 0.1 };
 const TORSO_TILT = 25; // derajat di atas horizontal
 
 // Karakter menghadap +x, sisi kanan tubuh di +z (sistem koordinat tangan kanan, y ke atas).
@@ -43,12 +46,14 @@ const FA_BOTTOM: V3 = norm([0.2, -1, 0.02]);
 const UA_TOP: V3 = norm([-1, -0.1, -0.12]);
 const FA_TOP: V3 = norm([0.04, -1, 0]);
 
-export function rowPose(t: number): Joints {
+export function rowPose(t: number, dims: BodyDims = DEFAULT_DIMS): Joints {
+  const { upperArm: UPPER_ARM, forearm: FOREARM, thigh: THIGH, shin: SHIN, torso: TORSO, halfShoulder: HALF_SHOULDER, halfHip: HALF_HIP } = dims;
   const { amount: p } = phaseAt(t);
   // sedikit rotasi badan saat menarik (dada terbuka ke kanan)
   const twist = rad(6 * p);
   const tilt = rad(TORSO_TILT + 2 * p);
-  const pelvis: V3 = [0, 0.86, 0];
+  // tinggi pinggul mengikuti panjang kaki supaya telapak tetap menapak
+  const pelvis: V3 = [0, 0.08 + 0.88 * (THIGH + SHIN), 0];
   const fwd: V3 = [Math.cos(tilt), Math.sin(tilt), 0];
   const chest = add(pelvis, mul(fwd, TORSO));
   const side: V3 = norm([Math.sin(twist) * 0.3, -Math.sin(twist), -Math.cos(twist)]); // ke kanan tubuh (-z)
@@ -100,18 +105,18 @@ export function rowMetrics(j: Joints): RowMetrics {
 }
 
 /** Jalur siku dan dumbel selama satu rep (untuk panah "Arah Gerak"). */
-export function rowPath(samples = 24): { elbow: V3[]; wrist: V3[] } {
+export function rowPath(dims: BodyDims = DEFAULT_DIMS, samples = 24): { elbow: V3[]; wrist: V3[] } {
   const elbow: V3[] = [];
   const wrist: V3[] = [];
   for (let i = 0; i <= samples; i++) {
     const t = (i / samples) * TEMPO.pull;
-    const j = rowPose(t);
+    const j = rowPose(t, dims);
     elbow.push(j.rElbow);
     wrist.push(j.rWrist);
   }
   return { elbow, wrist };
 }
 
-export const rowBoneLengthsOk = (j: Joints) =>
-  Math.abs(dist(j.rShoulder, j.rElbow) - UPPER_ARM) < 1e-6 && Math.abs(dist(j.rElbow, j.rWrist) - FOREARM) < 1e-6;
+export const rowBoneLengthsOk = (j: Joints, d: BodyDims = DEFAULT_DIMS) =>
+  Math.abs(dist(j.rShoulder, j.rElbow) - d.upperArm) < 1e-6 && Math.abs(dist(j.rElbow, j.rWrist) - d.forearm) < 1e-6;
 
