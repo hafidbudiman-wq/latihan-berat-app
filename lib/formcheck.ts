@@ -28,11 +28,14 @@ const SIDES: Record<"L" | "R", Side> = {
 /** Titik dalam cm (sumbu y ke bawah, seperti gambar). */
 type P = { x: number; y: number };
 
-export type CheckResult = { key: string; label: string; ok: boolean; value: string; target: string; cue: string };
+/** seen = false: sendi yang dibutuhkan tidak terlihat jelas, cek ini tidak ikut dinilai. */
+export type CheckResult = { key: string; label: string; ok: boolean; seen: boolean; value: string; target: string; cue: string };
 export type Rep = {
   index: number;
   start: number; // detik
   top: number; // puncak gerakan
+  holdStart: number;
+  holdEnd: number;
   end: number;
   /** Waktu fase pertama (naik untuk curl/row/pull-up, turun untuk squat). */
   phaseA: number;
@@ -96,12 +99,12 @@ export function angle(a: P, b: P, c: P) {
 export const torsoLean = (shoulder: P, hip: P) => deg(Math.atan2(Math.abs(shoulder.x - hip.x), Math.abs(hip.y - shoulder.y)));
 
 const median = (a: number[]) => {
-  if (!a.length) return 0;
+  if (!a.length) return NaN;
   const s = [...a].sort((x, y) => x - y);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
-const range = (a: number[]) => (a.length ? Math.max(...a) - Math.min(...a) : 0);
+const range = (a: number[]) => (a.length ? Math.max(...a) - Math.min(...a) : NaN);
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
 
@@ -109,6 +112,16 @@ function pickSide(frames: PoseFrame[], ex: ExerciseKey): "L" | "R" {
   const idx = ex === "squat" ? ["hip", "knee", "ankle"] : ["shoulder", "elbow", "wrist"];
   const vis = (s: Side) =>
     frames.reduce((a, f) => a + (f.lm ? idx.reduce((b, k) => b + (f.lm![s[k as keyof Side]].visibility ?? 1), 0) : 0), 0);
+  // curl / row satu tangan: pilih tangan yang benar-benar bergerak, bukan yang diam
+  if (ex === "curl" || ex === "row") {
+    const travel = (s: Side) => {
+      const ys = frames.filter((f) => f.lm && (f.lm[s.wrist].visibility ?? 1) > 0.3).map((f) => f.lm![s.wrist].y);
+      return ys.length > frames.length * 0.3 ? range(ys) : 0;
+    };
+    const l = travel(SIDES.L);
+    const r = travel(SIDES.R);
+    if (Math.max(l, r) > 0 && Math.abs(l - r) > 0.15 * Math.max(l, r)) return l > r ? "L" : "R";
+  }
   return vis(SIDES.L) >= vis(SIDES.R) ? "L" : "R";
 }
 
@@ -195,14 +208,20 @@ type Ctx = {
   speed: number[]; // m/s, turunan sinyal
 };
 
-const check = (key: string, label: string, ok: boolean, value: string, target: string, cue: string): CheckResult => ({ key, label, ok, value, target, cue });
+const check = (key: string, label: string, ok: boolean, value: string, target: string, cue: string): CheckResult =>
+  value.includes("NaN")
+    ? { key, label, ok: true, seen: false, value: "tidak terlihat", target, cue }
+    : { key, label, ok, seen: true, value, target, cue };
 
-function within(ctx: Ctx, a: number, b: number, fn: (p: Record<keyof Side, P>, raw: P[]) => number): number[] {
+function within(ctx: Ctx, a: number, b: number, fn: (p: Record<keyof Side, P>, raw: (P & { ok: boolean })[]) => number): number[] {
   const out: number[] = [];
   for (let i = a; i <= b; i++) {
     const raw = ctx.pts(i);
     if (!raw) continue;
     const s = ctx.side;
+    // lewati frame kalau sendi yang dibutuhkan tidak terlihat jelas (koordinatnya cuma tebakan model)
+    const need = ctx.ex.key === "squat" ? [s.shoulder, s.hip, s.knee, s.ankle] : [s.shoulder, s.elbow, s.wrist, s.hip];
+    if (need.some((k) => !raw[k].ok)) continue;
     out.push(fn({ shoulder: raw[s.shoulder], elbow: raw[s.elbow], wrist: raw[s.wrist], hip: raw[s.hip], knee: raw[s.knee], ankle: raw[s.ankle] }, raw));
   }
   return out;
@@ -285,7 +304,7 @@ function bodyPixels(frames: PoseFrame[], w: number, h: number): number {
     const d = Math.hypot((foot.x - n.x) * w, (foot.y - n.y) * h);
     if (d > 0) vals.push(d);
   }
-  return median(vals) * 1.07;
+  return vals.length ? median(vals) * 1.07 : 0;
 }
 
 export function analyze(
@@ -303,9 +322,10 @@ export function analyze(
   // sinyal utama (cm, makin besar = makin "naik" ke fase A)
   const raw = cache.map((p) => {
     if (!p) return null;
-    if (ex.key === "curl" || ex.key === "row") return -p[S.wrist].y;
-    if (ex.key === "pullup") return -((p[LM.lShoulder].y + p[LM.rShoulder].y) / 2);
-    return (p[LM.lHip].y + p[LM.rHip].y) / 2; // squat: pinggul turun = sinyal naik
+    // titik yang tidak terlihat dianggap hilang lalu diisi interpolasi
+    if (ex.key === "curl" || ex.key === "row") return p[S.wrist].ok ? -p[S.wrist].y : null;
+    if (ex.key === "pullup") return p[LM.lShoulder].ok || p[LM.rShoulder].ok ? -((p[LM.lShoulder].y + p[LM.rShoulder].y) / 2) : null;
+    return p[LM.lHip].ok || p[LM.rHip].ok ? (p[LM.lHip].y + p[LM.rHip].y) / 2 : null; // squat: pinggul turun = sinyal naik
   });
   const filled = smooth(fillGaps(raw), 2);
   const base = Math.min(...filled);
@@ -349,12 +369,15 @@ export function analyze(
     const peakSpeed = cs.length ? Math.max(...cs) : 0;
     const avgSpeed = concentric > 0 ? amp / 100 / concentric : 0;
     const checks = repChecks(ctx, r, { ecc: eccentric, hold });
-    const score = Math.round((checks.filter((c) => c.ok).length / checks.length) * 100);
+    const seen = checks.filter((c) => c.seen);
+    const score = seen.length ? Math.round((seen.filter((c) => c.ok).length / seen.length) * 100) : 0;
     const fail = checks.find((c) => c.key === "ecc" && !c.ok) ?? checks.find((c) => !c.ok);
     return {
       index: k + 1,
       start: t[r.s],
       top: t[r.p],
+      holdStart: t[hs],
+      holdEnd: t[he],
       end: t[r.e],
       phaseA,
       hold,

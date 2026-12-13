@@ -63,7 +63,7 @@ export function makeRigDriver(THREE: Three, root: T.Object3D, heightM = 1.75): R
     if ((o as T.SkinnedMesh).isSkinnedMesh) skinned.push(o as T.SkinnedMesh);
   });
   if (!skinned.length) return null;
-  const GRAY = new THREE.Color(0x80868f);
+  const GRAY = new THREE.Color(0x6a7078);
   const HOT = new THREE.Color(0xff6a2a);
   const masks = skinned.map((mesh) => {
     const inv = mesh.matrixWorld.clone().invert();

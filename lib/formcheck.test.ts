@@ -77,3 +77,27 @@ test("curl tempo bagus -> skor 100", () => {
   assert.equal(a.score, 100);
   assert.equal(a.summaryCue, null);
 });
+
+test("curl satu tangan: pilih tangan yang bergerak walau tangan diam lebih jelas", () => {
+  const frames = curlFrames(repProfile(2), 3 * 3.8).map((f) => {
+    const lm = f.lm!.map((p) => ({ ...p }));
+    lm[15] = { x: 0.5, y: 0.57, visibility: 0.99 }; // tangan kiri diam di samping paha
+    lm[16] = { ...lm[16], visibility: 0.8 };
+    return { t: f.t, lm };
+  });
+  const a = analyze(frames, { exercise: "curl", heightCm: 175, width: W, height: H });
+  assert.equal(a.side, "R");
+  assert.equal(a.reps.length, 3);
+});
+
+test("sendi tidak terlihat tidak dinilai pass/fail", () => {
+  const frames = curlFrames(repProfile(2), 3 * 3.8).map((f) => ({
+    t: f.t,
+    lm: f.lm!.map((p, i) => (i === 23 || i === 24 ? { ...p, visibility: 0.05 } : p)), // pinggul tertutup
+  }));
+  const a = analyze(frames, { exercise: "curl", heightCm: 175, width: W, height: H });
+  assert.equal(a.reps.length, 3);
+  const c = a.reps[0].checks.find((x) => x.key === "pin")!;
+  assert.equal(c.seen, false);
+  assert.equal(c.value, "tidak terlihat");
+});

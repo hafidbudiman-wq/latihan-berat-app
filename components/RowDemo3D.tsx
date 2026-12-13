@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BENCH, CYCLE, DEFAULT_DIMS, PEAK_T, phaseAt, rowMetrics, rowPath, rowPose, type Phase, type RowMetrics } from "@/lib/demo3d/row";
 import { makeRigDriver, type RigDriver } from "@/lib/demo3d/rigDriver";
+import { MUSCLES, MUSCLE_LABEL, rowActivation } from "@/lib/demo3d/muscles";
 import { BONES, type JointName, type Joints, type V3 } from "@/lib/demo3d/pose";
 
 type Mode = "rangka" | "sudut" | "arah";
@@ -80,7 +81,7 @@ export default function RowDemo3D() {
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(32, W() / H(), 0.05, 50);
-      camera.position.set(0.55, 1.15, 3.1);
+      camera.position.set(0.2, 1.75, 2.9);
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.set(0.3, 0.7, 0);
       controls.enableDamping = true;
@@ -134,13 +135,35 @@ export default function RowDemo3D() {
         return h;
       });
 
-      // otot yang menyala (lat, rear delt, biceps)
-      const muscleMat = () => new THREE.MeshStandardMaterial({ color: 0x8a6a5a, emissive: 0xff6a2a, emissiveIntensity: 0, roughness: 0.5, transparent: true, opacity: 0.8 });
-      const lat = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), muscleMat());
-      const delt = new THREE.Mesh(new THREE.SphereGeometry(0.064, 16, 12), muscleMat());
-      const rhomb = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), muscleMat());
-      const bicep = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.14, 6, 12), muscleMat());
-      for (const mm of [lat, delt, rhomb, bicep]) scene.add(mm);
+      // otot ala anatomi: tiap otot elipsoid bertekstur serat, ditempel ke ruas tubuh
+      const fiber = (() => {
+        const c = document.createElement("canvas");
+        c.width = 128;
+        c.height = 128;
+        const g = c.getContext("2d")!;
+        g.fillStyle = "#808080";
+        g.fillRect(0, 0, 128, 128);
+        for (let x = 0; x < 128; x += 3) {
+          g.fillStyle = `rgba(0,0,0,${0.25 + 0.35 * Math.abs(Math.sin(x * 1.7))})`;
+          g.fillRect(x, 0, 1.2, 128);
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(3, 1);
+        return t;
+      })();
+      const muscleGeo = new THREE.SphereGeometry(1, 28, 20);
+      const muscles = MUSCLES.map((def) => {
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x9b4f45, roughness: 0.42, metalness: 0.02, bumpMap: fiber, bumpScale: 1.4, emissive: 0xff4a1a, emissiveIntensity: 0,
+        });
+        const mesh = new THREE.Mesh(muscleGeo, mat);
+        mesh.castShadow = true;
+        scene.add(mesh);
+        return { def, mesh, mat, act: rowActivation(def) };
+      });
+      const COOL = new THREE.Color(0x9b4f45);
+      const HOT = new THREE.Color(0xff5a24);
 
       // karakter GLB (rig asli); manekin kapsul jadi cadangan
       let rig: RigDriver | null = null;
@@ -161,7 +184,7 @@ export default function RowDemo3D() {
             }
           });
           scene.add(gltf.scene);
-          for (const o of [...limbs.map((l) => l.mesh), torso, hips, head, ...hands, lat, rhomb, delt, bicep]) o.visible = false;
+          for (const o of [...limbs.map((l) => l.mesh), torso, hips, head, ...hands]) o.visible = false;
         }
         else console.warn("[demo3d] rig GLB tidak dikenali, pakai manekin");
       } catch (err) {
@@ -316,33 +339,37 @@ export default function RowDemo3D() {
         // dumbel di telapak: sedikit melewati pergelangan searah lengan bawah
         dumbbell.position.copy(v(j.rWrist)).add(v(j.rWrist).sub(v(j.rElbow)).normalize().multiplyScalar(0.07));
 
-        // otot: lat dan rhomboid di sisi kanan punggung, delt di bahu, biceps di lengan atas
-        const back = v(j.chest).sub(v(j.pelvis)).normalize();
-        const rightDir = v(j.rShoulder).sub(v(j.chest)).normalize();
-        // arah "punggung" = tegak lurus garis badan, mengarah ke atas
-        const upBack = new THREE.Vector3(0, 1, 0).sub(back.clone().multiplyScalar(back.y)).normalize();
-        lat.position.copy(v(j.chest)).lerp(v(j.pelvis), 0.5).add(rightDir.clone().multiplyScalar(0.13)).add(upBack.clone().multiplyScalar(0.06));
-        lat.quaternion.setFromUnitVectors(up, back);
-        lat.scale.set(0.06, 0.15, 0.05);
-        rhomb.position.copy(v(j.chest)).add(rightDir.clone().multiplyScalar(0.07)).add(upBack.clone().multiplyScalar(0.12)).add(back.clone().multiplyScalar(-0.07));
-        rhomb.quaternion.setFromUnitVectors(up, back);
-        rhomb.scale.set(0.045, 0.08, 0.03);
-        delt.position.copy(v(j.rShoulder)).add(upBack.clone().multiplyScalar(0.02));
-        placeLimb(bicep, j.rShoulder, j.rElbow);
-        const forward = new THREE.Vector3().crossVectors(v(j.rElbow).sub(v(j.rShoulder)), rightDir).normalize();
-        bicep.position.add(forward.multiplyScalar(-0.012));
-
-        const work = ph.key === "tarik" ? 1 : ph.key === "tahan" ? 0.9 : ph.key === "turun" ? 0.55 : 0.15;
-        const glow = (mm: InstanceType<typeof THREE.Mesh>, k: number) => {
-          const mat = mm.material as InstanceType<typeof THREE.MeshStandardMaterial>;
-          mat.emissiveIntensity = work * k;
-          mat.color.setHex(work * k > 0.4 ? 0xb5502a : 0x8a7468);
-        };
-        glow(lat, 1.1);
-        glow(rhomb, 0.9);
-        glow(delt, 0.8);
-        glow(bicep, 0.6);
-        rig?.setMuscles({ lat: work * 1.1, rhomb: work * 0.9, delt: work * 0.8, bicep: work * 0.6 });
+        // otot
+        const work = ph.key === "tarik" ? 1 : ph.key === "tahan" ? 0.95 : ph.key === "turun" ? 0.6 : 0.15;
+        const yT = v(j.chest).sub(v(j.pelvis)).normalize();
+        const zT0 = v(j.rShoulder).sub(v(j.lShoulder)).normalize();
+        const xT = new THREE.Vector3().crossVectors(yT, zT0).normalize();
+        const zT = new THREE.Vector3().crossVectors(xT, yT).normalize();
+        const facing = new THREE.Vector3(1, 0, 0);
+        for (const { def, mesh, mat, act } of muscles) {
+          let ax: InstanceType<typeof THREE.Vector3>, ay: InstanceType<typeof THREE.Vector3>, az: InstanceType<typeof THREE.Vector3>;
+          if (def.seg === "trunk") {
+            ax = xT; ay = yT; az = zT;
+            mesh.position.copy(v(j.pelvis)).addScaledVector(xT, def.at[0] * 1.12).addScaledVector(yT, def.at[1]).addScaledVector(zT, def.at[2] * 1.08);
+          } else {
+            const A = v(j[def.seg[0]]);
+            const B = v(j[def.seg[1]]);
+            ay = B.clone().sub(A).normalize();
+            // "depan" ruas: arah hadap badan (lengan) atau arah hadap karakter (kaki), tegak lurus tulang
+            const ref = def.group === "quad" || def.group === "hamstring" || def.group === "calf" ? facing : xT;
+            ax = ref.clone().addScaledVector(ay, -ref.dot(ay));
+            if (ax.lengthSq() < 1e-4) ax = zT.clone().cross(ay);
+            ax.normalize();
+            az = new THREE.Vector3().crossVectors(ax, ay).normalize();
+            mesh.position.copy(A).lerp(B, def.at[0]).addScaledVector(ax, def.at[1] * 1.15).addScaledVector(az, def.at[2]);
+          }
+          basis.makeBasis(ax, ay, az);
+          mesh.quaternion.setFromRotationMatrix(basis);
+          mesh.scale.set(def.r[0] * 1.18, def.r[1] * 1.05, def.r[2] * 1.15);
+          const level = act * work;
+          mat.color.copy(COOL).lerp(HOT, Math.min(1, level * 1.2));
+          mat.emissiveIntensity = level * 0.55;
+        }
 
         // rangka
         const sp = skelGeo.getAttribute("position") as InstanceType<typeof THREE.BufferAttribute>;
@@ -544,7 +571,7 @@ export default function RowDemo3D() {
       />
       <div className="flex flex-wrap gap-1.5 text-xs">
         <span className="chip">Otot aktif:</span>
-        {["Latissimus dorsi", "Rhomboid", "Rear delt", "Biceps"].map((x, i) => (
+        {["lat", "rhomboid", "reardelt", "biceps", "trap"].map((k) => MUSCLE_LABEL[k as keyof typeof MUSCLE_LABEL]!).map((x, i) => (
           <span key={x} className="chip" style={{ borderColor: `rgba(255,106,42,${phase.key === "bawah" ? 0.2 : 0.8 - i * 0.15})`, color: "#ffb38a" }}>{x}</span>
         ))}
       </div>

@@ -134,8 +134,7 @@ export default function FormCheckResult({ url, frames, width, height, analysis: 
   // fase saat ini
   let phase = -1;
   if (rep && t >= rep.start && t <= rep.end) {
-    const holdStart = rep.top - rep.hold / 2;
-    phase = t < holdStart ? 0 : t <= holdStart + rep.hold ? 1 : 2;
+    phase = t < rep.holdStart ? 0 : t <= rep.holdEnd ? 1 : 2;
   }
 
   const live = liveMetrics(a, frame, { width, height });
@@ -212,7 +211,7 @@ export default function FormCheckResult({ url, frames, width, height, analysis: 
                   </div>
                   <div className="mt-1 flex gap-0.5">
                     {r.checks.map((c) => (
-                      <span key={c.key} className="h-1 flex-1 rounded-full" style={{ background: done ? (c.ok ? LIME : PINK) : "#333" }} />
+                      <span key={c.key} className="h-1 flex-1 rounded-full" style={{ background: done && c.seen ? (c.ok ? LIME : PINK) : "#333" }} />
                     ))}
                   </div>
                 </button>
@@ -249,7 +248,7 @@ export default function FormCheckResult({ url, frames, width, height, analysis: 
                 {rep.checks.map((c) => (
                   <li key={c.key} className="flex items-center justify-between gap-2">
                     <span className={repDone ? "" : "text-muted"}>
-                      <span className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: repDone ? (c.ok ? LIME : PINK) : "#555" }} />
+                      <span className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: repDone && c.seen ? (c.ok ? LIME : PINK) : "#555" }} />
                       {c.label}
                     </span>
                     <span className="tabular-nums text-muted" title={`target ${c.target}`}>{repDone ? c.value : "menunggu"}</span>
