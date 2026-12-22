@@ -1,4 +1,5 @@
 "use client";
+import BodyStatsCard from "@/components/BodyStatsCard";
 import { useEffect, useRef, useState } from "react";
 import { ruleBasedReply, type ChatMessage } from "@/lib/coach";
 
@@ -96,12 +97,33 @@ export default function CoachPage() {
             <input className="input mt-1" placeholder="mis. dumbel 2-20 kg di rumah" value={profile.equipment ?? ""}
               onChange={(e) => setProfile({ ...profile, equipment: e.target.value })} />
           </label>
+          <label className="text-sm">Berat badan (kg)
+            <input type="number" inputMode="decimal" className="input mt-1" placeholder="mis. 75" value={profile.weightKg ?? ""}
+              onChange={(e) => setProfile({ ...profile, weightKg: e.target.value ? Number(e.target.value) : undefined })} />
+          </label>
+          <label className="text-sm">Tinggi badan (cm)
+            <input type="number" inputMode="decimal" className="input mt-1" placeholder="mis. 175" value={profile.heightCm ?? ""}
+              onChange={(e) => setProfile({ ...profile, heightCm: e.target.value ? Number(e.target.value) : undefined })} />
+          </label>
+          <label className="text-sm">Umur
+            <input type="number" inputMode="decimal" className="input mt-1" placeholder="mis. 30" value={profile.age ?? ""}
+              onChange={(e) => setProfile({ ...profile, age: e.target.value ? Number(e.target.value) : undefined })} />
+          </label>
+          <label className="text-sm">Jenis kelamin
+            <select className="input mt-1" value={profile.sex ?? ""} onChange={(e) => setProfile({ ...profile, sex: (e.target.value || undefined) as "pria" | "wanita" | undefined })}>
+              <option value="">Pilih…</option>
+              <option value="pria">Pria</option>
+              <option value="wanita">Wanita</option>
+            </select>
+          </label>
           <label className="text-sm sm:col-span-2">Cedera / keterbatasan
             <input className="input mt-1" placeholder="mis. lutut kiri sering nyeri" value={profile.injuries ?? ""}
               onChange={(e) => setProfile({ ...profile, injuries: e.target.value })} />
           </label>
         </div>
       )}
+
+      <BodyStatsCard profile={profile} onEdit={() => setShowProfile(true)} />
 
       <div className="card flex-1 space-y-3 overflow-y-auto">
         {!messages.length && (
